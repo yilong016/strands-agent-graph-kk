@@ -6,11 +6,11 @@
   </div>
 
   <h1>
-    Strands Agents
+    Strands Agent Graph KK
   </h1>
 
   <h2>
-    A model-driven approach to building AI agents in just a few lines of code.
+    Customer Service Workflow Implementation using Strands Agents
   </h2>
 
   <div align="center">
@@ -31,6 +31,15 @@
     ◆ <a href="https://github.com/strands-agents/mcp-server">MCP Server</a>
   </p>
 </div>
+
+> **Note**: This is a customized version of Strands Agents SDK, enhanced with customer service workflow implementations and multi-agent systems. Based on the original [Strands Agents](https://github.com/strands-agents/sdk-python) project.
+
+## Key Enhancements
+
+- **Multi-Agent Customer Service System**: Interactive customer service workflow with specialized agents
+- **Stateful Graph Implementation**: Advanced state management for complex workflows  
+- **Observability Features**: Enhanced monitoring and handoff tools
+- **Smart Input Generation**: Automated test case generation for customer service scenarios
 
 Strands Agents is a simple yet powerful SDK that takes a model-driven approach to building and running AI agents. From simple conversational assistants to complex autonomous workflows, from local development to production deployment, Strands Agents scales with your needs.
 
