@@ -18,6 +18,14 @@
 
 import time
 import json
+import os
+import os
+import base64
+from dotenv import load_dotenv
+
+# 加载.env文件中的环境变量
+load_dotenv()
+
 from typing import Dict, Any, List, Optional, Callable
 
 # Strands imports
@@ -26,6 +34,18 @@ from strands import Agent, tool
 # Local imports
 from utility_agent_standalone import create_utility_agent
 from stateful_graph import StatefulGraphBuilder, StateManager, UserInteractionRequiredException
+from strands_tools import handoff_to_user
+from strands.telemetry import StrandsTelemetry
+
+#设置langfuse接口
+# Build Basic Auth header.
+LANGFUSE_AUTH = base64.b64encode(
+    f"{os.environ.get('LANGFUSE_PUBLIC_KEY')}:{os.environ.get('LANGFUSE_SECRET_KEY')}".encode()).decode()
+ 
+# Configure OpenTelemetry endpoint & headers
+os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = os.environ.get("LANGFUSE_HOST") + "/api/public/otel"
+os.environ["OTEL_EXPORTER_OTLP_HEADERS"] = f"Authorization=Basic {LANGFUSE_AUTH}"
+
 
 class UnifiedAgentState:
     """统一的Agent状态字段定义 - 极简设计，只有状态字段映射
@@ -287,6 +307,10 @@ class MultiAgentCustomerService:
     def _create_graph(self):
         """创建多Agent图 - 包含用户交互的UtilityAgent"""
         
+        ## 完成langfuse的telemetry初始化
+        strands_telemetry = StrandsTelemetry().setup_otlp_exporter()
+        
+
         # 创建StatefulGraphBuilder
         builder = StatefulGraphBuilder()
         
@@ -370,9 +394,10 @@ class MultiAgentCustomerService:
         )
         route_node = builder.add_node(route_agent, "route_agent")
         
-        # 5. Intent Agent - 意图分析 (纯PE，无工具)
+        # 5. Intent Agent - 意图分析 (纯PE，有handoff to user工具，用于获取更多信息，来做意图识别，其他agent如果需要human in the loop也配置上)
         intent_agent = Agent(
             name="意图分析Agent",
+            tools=[handoff_to_user],
             system_prompt="""你是一个用户意图分析专家。请深入分析用户查询，提取关键业务信息和实体。
 
 **主要任务：**
@@ -380,7 +405,7 @@ class MultiAgentCustomerService:
 2. 提取订单ID (booking_id) 和活动ID (activity_id)
 3. 提取其他相关实体信息
 4. 评估分析的置信度
-
+5. 如果信息不足，就使用tool=handoff_to_user, 向用户询问更多信息，有助于你做意图识别。
 **输出格式（严格按照统一业务字段）：**
 ```json
 {
@@ -394,7 +419,15 @@ class MultiAgentCustomerService:
 }
 ```
 
-请直接输出JSON，不要添加其他文字。"""
+请直接输出JSON，不要添加其他文字。""",
+            trace_attributes={
+                "session.id": "abc-1234",
+                "user.id": "user-email-example@domain.com",
+                "tags": [
+                    "Agent-SDK",
+                    "Okatank-Project",
+                    "Observability-Tags",
+                    ]}
         )
         intent_node = builder.add_node(intent_agent, "intent_agent")
         
@@ -636,6 +669,8 @@ class MultiAgentCustomerService:
         print("="*60)
         print(f"📥 用户输入: {user_input}")
         
+        
+
         try:
             # 执行图，捕获用户交互异常
             result = self.graph(user_input)
@@ -831,8 +866,9 @@ def run_auto_tests():
     
     # 测试用例 - 简化版本
     test_cases = [
-        "我要申请退款，订单号12345，这个产品质量有问题",  # 应该触发人工干预
-        "请问你们有什么旅游活动推荐吗？",  # 应该自动处理
+        "我要" # 聊天模式，需要询问
+        # "我要申请退款，订单号12345，这个产品质量有问题",  # 应该触发人工干预
+        # "请问你们有什么旅游活动推荐吗？",  # 应该自动处理
     ]
     
     for i, test_input in enumerate(test_cases, 1):
